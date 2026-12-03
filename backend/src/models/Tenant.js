@@ -38,6 +38,7 @@ const tenantSchema = new mongoose.Schema(
 );
 
 tenantSchema.index({ name: 1 });
+tenantSchema.index({ slug: 1 }, { unique: true });
 tenantSchema.index({ legalDocument: 1 });
 
 module.exports = mongoose.model("Tenant", tenantSchema);

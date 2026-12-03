@@ -2,11 +2,11 @@
 
 Não executar comandos de escrita, provisionamento ou partida enquanto os controles
 críticos e a autorização operacional não estiverem concluídos. Este roteiro é uma
-preparação, não uma aprovação de produção. A API ainda não oferece as rotas completas
-para o SUPERADMIN administrar associações e acessos; a autorização por rota e o
-isolamento dos módulos prioritários ainda precisam de testes integrados com dados
-reais autorizados. A proteção do login global é em memória, a auditoria tem limite
-de 1.000 eventos e não há revogação de sessão de plataforma. O login global deve
+preparação, não uma aprovação de produção. Foram adicionados endpoints de plataforma,
+limitação persistente, auditoria separada e revogação por versão; ainda faltam testes
+integrados autorizados, revisão de segurança por rota e recuperação do SUPERADMIN.
+A auditoria histórica anterior permanece no documento antigo, com seu limite original.
+O login global deve
 continuar desabilitado. Não criar associações por signup público ou seed.
 
 ## Pré-verificações sem escrita
@@ -19,7 +19,7 @@ cd /home/servidor-dcnet/apps/associacao-bolepix/backend
 node src/scripts/prepare-indexes.js
 ```
 
-A listagem inclui também modelos de módulos genéricos. Examinar índice por índice e
+A listagem está restrita aos modelos prioritários. Examinar índice por índice e
 verificar conflitos com dados existentes antes de qualquer aplicação; o ensaio de
 listagem não comprova conexão, privilégios nem criação. Não conectar ao banco antigo.
 

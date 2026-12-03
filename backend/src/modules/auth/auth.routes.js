@@ -4,11 +4,14 @@ const jwt = require("jsonwebtoken");
 const { jwtSecret } = require("../../config/env");
 const User = require("../../models/User");
 const Tenant = require("../../models/Tenant");
+const loginLimit = require("../../services/auth/loginLimit");
+const auth = require("../../middlewares/auth");
 
 const router = express.Router();
 
 router.post("/login", async (req, res) => {
   try {
+    if (!await loginLimit.consume("association", req.ip || "unknown")) return res.status(429).json({ ok: false, message: "Muitas tentativas. Tente mais tarde." });
     const { email, password, associationSlug } = req.body || {};
 
     if (!email || !password) {
@@ -45,7 +48,7 @@ router.post("/login", async (req, res) => {
     }
 
     const token = jwt.sign(
-      { sub: String(user._id), tenantId: String(user.tenantId), role: user.role, email: user.email },
+      { sub: String(user._id), tenantId: String(user.tenantId), role: user.role, email: user.email, sv: user.sessionVersion || 0 },
       jwtSecret,
       { expiresIn: "12h" }
     );
@@ -71,6 +74,14 @@ router.post("/login", async (req, res) => {
     console.error("[auth.login]", error);
     return res.status(500).json({ ok: false, message: "Erro interno no login." });
   }
+});
+
+router.post("/logout", auth, async (req, res) => {
+  try {
+    const result = await User.updateOne({ _id: req.user.id, tenantId: req.user.tenantId, status: "active" }, { $inc: { sessionVersion: 1 } });
+    if (result.matchedCount !== 1) return res.status(401).json({ ok: false, message: "Sessão inválida." });
+    return res.json({ ok: true });
+  } catch (_) { return res.status(503).json({ ok: false, message: "Não foi possível revogar a sessão." }); }
 });
 
 module.exports = router;

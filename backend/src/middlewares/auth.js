@@ -16,7 +16,7 @@ async function auth(req, res, next) {
     if (!payload.sub || !payload.tenantId || payload.scope === "platform") throw new Error("invalid scope");
     const user = await User.findOne({ _id: payload.sub, tenantId: payload.tenantId, status: "active" }).lean();
     const tenant = await Tenant.findOne({ _id: payload.tenantId, status: "active" }).lean();
-    if (!user || !tenant || !["owner", "admin", "finance", "viewer"].includes(user.role)) throw new Error("inactive identity");
+    if (!user || !tenant || !Number.isSafeInteger(payload.sv) || payload.sv !== (user.sessionVersion || 0) || !["owner", "admin", "finance", "viewer"].includes(user.role)) throw new Error("inactive identity");
 
     req.user = {
       id: payload.sub,
@@ -30,11 +30,11 @@ async function auth(req, res, next) {
     const path = String(req.originalUrl || req.url || "").split("?")[0];
     // Read-only identities are limited to their own session and branding until
     // all reads (some update records or trigger jobs) are reviewed.
-    if (user.role === "viewer" && !/^\/api\/(me|tenant\/branding)(\/|$)/.test(path)) {
+    if (user.role === "viewer" && path !== "/api/auth/logout" && !/^\/api\/(me|tenant\/branding)(\/|$)/.test(path)) {
       return res.status(403).json({ ok: false, message: "Sem permissão para esta operação." });
     }
     if (!["GET", "HEAD", "OPTIONS"].includes(method) && !["owner", "admin"].includes(user.role)) {
-      const ownNotifications = /^\/api\/(notifications|push)(\/|$)/.test(path);
+      const ownNotifications = path === "/api/auth/logout" || /^\/api\/(notifications|push)(\/|$)/.test(path);
       const financeOperation = user.role === "finance" && /^\/api\/(financial|invoices|pix)(\/|$)/.test(path);
       if (!ownNotifications && !financeOperation) return res.status(403).json({ ok: false, message: "Sem permissão para esta operação." });
     }

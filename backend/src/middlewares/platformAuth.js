@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken");
 const PlatformAdmin = require("../models/PlatformAdmin");
+const PlatformAudit = require("../models/PlatformAudit");
 const { jwtSecret } = require("../config/env");
 const { enabled } = require("../config/safety");
 
@@ -13,9 +14,8 @@ async function platformAuth(req, res, next) {
   if (payload.scope !== "platform" || payload.role !== "superadmin" || payload.sub !== "platform-superadmin") return res.status(403).json({ ok: false, message: "Acesso negado." });
   try {
     const admin = await PlatformAdmin.findOne({ _id: payload.sub, status: "active" }).lean();
-    if (!admin) return res.status(401).json({ ok: false, message: "Identidade inativa." });
-    const audit = await PlatformAdmin.updateOne({ _id: admin._id, status: "active" }, { $push: { audit: { $each: [{ action: "admin_route_access", method: req.method, path: req.path, at: new Date() }], $slice: -1000 } } });
-    if (audit.matchedCount !== 1) return res.status(401).json({ ok: false, message: "Identidade inativa." });
+    if (!admin || !Number.isSafeInteger(payload.sv) || payload.sv !== (admin.sessionVersion || 0)) return res.status(401).json({ ok: false, message: "Identidade inativa ou sessão revogada." });
+    await PlatformAudit.create({ actor: admin._id, action: "admin_route_access", method: req.method, path: req.path });
     req.user = { id: admin._id, email: admin.email, role: "superadmin", scope: "platform" };
     return next();
   } catch (_) { return res.status(503).json({ ok: false, message: "Não foi possível validar o acesso." }); }

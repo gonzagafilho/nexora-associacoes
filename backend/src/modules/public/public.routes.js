@@ -176,7 +176,7 @@ router.post("/signup", async (req, res, next) => {
 
     console.log("[PUBLIC SIGNUP] configs criadas");
     const token = jwt.sign(
-      { sub: String(user._id), tenantId: String(tenant._id), role: user.role },
+      { sub: String(user._id), tenantId: String(tenant._id), role: user.role, sv: user.sessionVersion || 0 },
       process.env.JWT_SECRET || "dev-secret",
       { expiresIn: "7d" }
     );

@@ -5,12 +5,13 @@ const jwt = require("jsonwebtoken");
 const User = require("../src/models/User");
 const Tenant = require("../src/models/Tenant");
 const PlatformAdmin = require("../src/models/PlatformAdmin");
+const PlatformAudit = require("../src/models/PlatformAudit");
 const auth = require("../src/middlewares/auth");
 const platformAuth = require("../src/middlewares/platformAuth");
 const { validatePassword, provision } = require("../src/scripts/provision-platform-admin");
 
 function response() { return { code: 200, status(n) { this.code = n; return this; }, json(b) { this.body = b; return this; } }; }
-function token(payload, opts = {}) { return jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: "1h", ...opts }); }
+function token(payload, opts = {}) { return jwt.sign({ sv: 0, ...payload }, process.env.JWT_SECRET, { expiresIn: "1h", ...opts }); }
 
 test("tenant authentication checks current association, user and role", async () => {
   const originalUser = User.findOne, originalTenant = Tenant.findOne;
@@ -83,19 +84,29 @@ test("modules without an explicit grant are denied", async () => {
   assert.equal(allowed, true);
 });
 
+test("revoked session version is rejected even if the JWT has not expired", async () => {
+  const oldUser = User.findOne, oldTenant = Tenant.findOne;
+  try {
+    User.findOne = () => ({ lean: async () => ({ role: "owner", sessionVersion: 1 }) });
+    Tenant.findOne = () => ({ lean: async () => ({ status: "active" }) });
+    const req = { headers: { authorization: "Bearer " + token({ sub: "user-a", tenantId: "tenant-a" }) }, method: "GET", originalUrl: "/api/me" }, res = response();
+    await auth(req, res, () => assert.fail()); assert.equal(res.code, 401);
+  } finally { User.findOne = oldUser; Tenant.findOne = oldTenant; }
+});
+
 test("global routes reject association JWT and accept only active platform identity", async () => {
-  const find = PlatformAdmin.findOne, update = PlatformAdmin.updateOne;
+  const find = PlatformAdmin.findOne, audit = PlatformAudit.create;
   process.env.NEXORA_PLATFORM_LOGIN_ENABLED = "true";
   try {
     PlatformAdmin.findOne = () => ({ lean: async () => ({ _id: "platform-superadmin", email: "root@example.invalid" }) });
-    PlatformAdmin.updateOne = async () => ({ matchedCount: 1 });
+    PlatformAudit.create = async () => ({});
     let req = { headers: { authorization: "Bearer " + token({ sub: "user-a", tenantId: "tenant-a", role: "owner" }) } }, res = response();
     await platformAuth(req, res, () => assert.fail()); assert.equal(res.code, 401);
     req.headers.authorization = "Bearer " + token({ sub: "platform-superadmin", scope: "platform", role: "superadmin" }, { audience: "nexora-platform", issuer: "nexora-associacoes" });
     res = response(); let next = false; await platformAuth(req, res, () => { next = true; }); assert.equal(next, true);
     PlatformAdmin.findOne = () => ({ lean: async () => null }); res = response();
     await platformAuth(req, res, () => assert.fail()); assert.equal(res.code, 401);
-  } finally { PlatformAdmin.findOne = find; PlatformAdmin.updateOne = update; delete process.env.NEXORA_PLATFORM_LOGIN_ENABLED; }
+  } finally { PlatformAdmin.findOne = find; PlatformAudit.create = audit; delete process.env.NEXORA_PLATFORM_LOGIN_ENABLED; }
 });
 
 test("provisioning requires strong password and fixed singleton identity", async () => {

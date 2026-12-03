@@ -1,19 +1,12 @@
 // Dry-run by default. Never drops or synchronizes existing indexes.
-const fs = require("fs");
 const path = require("path");
 const mongoose = require("mongoose");
 const { connectDatabase } = require("../config/database");
 
 function inventory() {
-  for (const dir of ["models", "workflow/models", "modules/memory", "modules/ai"]) {
-    const base = path.join(__dirname, "..", dir);
-    for (const file of fs.readdirSync(base).sort()) {
-      if (!file.endsWith(".js")) continue;
-      const target = path.join(base, file);
-      if (/mongoose\.model\(/.test(fs.readFileSync(target, "utf8"))) require(target);
-    }
-  }
-  return Object.values(mongoose.models).sort((a, b) => a.modelName.localeCompare(b.modelName));
+  const names = ["AuthAttempt", "PlatformAdmin", "PlatformAudit", "Tenant", "User", "TenantBranding", "TenantBillingSettings", "TenantMercadoPagoSettings", "TenantSubscription", "SaasModule", "Associate", "Invoice", "InvoicePix", "Payment", "PaymentGatewayTransaction", "FinancialTransaction", "AuditLog", "BillingAuditLog", "OsEventLog", "Notification", "PushSubscription"];
+  for (const name of names) require(path.join(__dirname, "..", "models", name));
+  return names.map(name => mongoose.model(name)).sort((a, b) => a.modelName.localeCompare(b.modelName));
 }
 
 async function main() {

@@ -6,6 +6,7 @@ const morgan = require("morgan");
 
 const authRoutes = require("./modules/auth/auth.routes");
 const platformAuthRoutes = require("./modules/auth/platform-auth.routes");
+const platformAssociationRoutes = require("./modules/platform-admin/associations.routes");
 const meRoutes = require("./modules/me/me.routes");
 const dashboardRoutes = require("./modules/dashboard/dashboard.routes");
 const associatesRoutes = require("./modules/associates/associates.routes");
@@ -52,6 +53,7 @@ app.get("/health", (req, res) => {
 app.use("/api/public", publicRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/platform-auth", platformAuthRoutes);
+app.use("/api/platform-admin", platformAssociationRoutes);
 app.use("/api/me", meRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/associates", associatesRoutes);
