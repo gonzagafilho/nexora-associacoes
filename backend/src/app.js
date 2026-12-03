@@ -33,6 +33,7 @@ const platformRoutes = require("./modules/platform/platform.routes");
 const app = express();
 
 app.use(helmet());
+app.use(require("./middlewares/initialRoutePolicy"));
 app.use(cors());
 app.use(express.json({ limit: "10mb" }));
 app.use(morgan("dev"))

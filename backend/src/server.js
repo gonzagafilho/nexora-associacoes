@@ -14,7 +14,7 @@ async function bootstrap() {
   if (enabled("NEXORA_ALERT_JOB_ENABLED")) startSmartAlertSchedule();
   if (enabled("NEXORA_WORKFLOWS_ENABLED")) initWorkflowEngine();
 
-  app.listen(port, () => {
+  app.listen(port, "127.0.0.1", () => {
     console.log(`[api] Associacao BolePix rodando na porta ${port}`);
   });
 }

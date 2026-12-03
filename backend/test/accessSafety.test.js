@@ -62,6 +62,14 @@ test("read-only role cannot access billing or financial data or trigger read sid
     }
   } finally { User.findOne = originalUser; Tenant.findOne = originalTenant; }
 });
+test("finance identity cannot access association member records", async () => {
+  const originalUser=User.findOne, originalTenant=Tenant.findOne;
+  try {
+    User.findOne=()=>({lean:async()=>({role:"finance"})}); Tenant.findOne=()=>({lean:async()=>({status:"active"})});
+    const req={headers:{authorization:"Bearer "+token({sub:"u",tenantId:"t"})},method:"GET",originalUrl:"/api/associates"},res=response();
+    await auth(req,res,()=>assert.fail()); assert.equal(res.code,403);
+  } finally { User.findOne=originalUser; Tenant.findOne=originalTenant; }
+});
 
 test("generic modules are blocked before their routers", () => {
   const app = require("../src/app");

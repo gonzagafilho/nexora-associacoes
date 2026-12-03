@@ -28,6 +28,7 @@ async function auth(req, res, next) {
 
     const method = String(req.method || "GET").toUpperCase();
     const path = String(req.originalUrl || req.url || "").split("?")[0];
+    if (user.role === "finance" && /^\/api\/associates(?:\/|$)/.test(path)) return res.status(403).json({ ok: false, message: "Sem permissão para esta operação." });
     // Read-only identities are limited to their own session and branding until
     // all reads (some update records or trigger jobs) are reviewed.
     if (user.role === "viewer" && path !== "/api/auth/logout" && !/^\/api\/(me|tenant\/branding)(\/|$)/.test(path)) {

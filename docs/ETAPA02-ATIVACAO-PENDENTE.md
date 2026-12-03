@@ -93,8 +93,10 @@ privado, executar a partir de `backend`:
 NEXORA_RECOVERY_CONFIRM=OFFLINE_SUPERADMIN_RECOVERY node src/scripts/recover-platform-admin.js
 ```
 
-O operador deve confirmar manualmente que a API está parada: o script não verifica
-isso. A senha é digitada sem eco e as sessões anteriores são revogadas. A auditoria
+O script reserva a porta 3060 em dual stack antes de acessar o banco e a mantém
+reservada até o fim. Se a reserva falhar, cancela. O operador deve ainda conferir
+processos em outros namespaces ou executados com outra configuração de porta. A
+senha é digitada sem eco e as sessões anteriores são revogadas. A auditoria
 é gravada antes e depois da alteração; se a segunda gravação falhar, a senha pode já
 ter sido alterada e o estado deve ser verificado pelo administrador.
 

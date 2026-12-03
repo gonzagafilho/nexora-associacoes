@@ -62,7 +62,7 @@ router.get("/", associatesAccess, async (req, res) => {
   if (req.query.status) query.status = req.query.status;
 
   if (req.query.search) {
-    const search = String(req.query.search);
+    const search = String(req.query.search).slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     query.$or = [
       { name: new RegExp(search, "i") },
       { cpf: new RegExp(search, "i") },
