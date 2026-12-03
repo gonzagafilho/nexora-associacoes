@@ -36,4 +36,4 @@ async function main() {
   finally { await mongoose.disconnect(); }
 }
 if (require.main === module) main().catch(error => { console.error(error.code === 11000 ? "SUPERADMIN já existe." : error.message); process.exitCode = 1; });
-module.exports = { validatePassword, provision };
+module.exports = { validatePassword, provision, prompt };

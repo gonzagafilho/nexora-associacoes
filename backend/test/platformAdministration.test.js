@@ -6,6 +6,9 @@ const Tenant = require("../src/models/Tenant");
 const User = require("../src/models/User");
 const AuthAttempt = require("../src/models/AuthAttempt");
 const limit = require("../src/services/auth/loginLimit");
+const PlatformAdmin = require("../src/models/PlatformAdmin");
+const PlatformAudit = require("../src/models/PlatformAudit");
+const { recover } = require("../src/scripts/recover-platform-admin");
 function response() { return { code: 200, status(n) { this.code=n; return this; }, json(value) { this.body=value; return this; } }; }
 function handler(method, path) { return routes.stack.find(l => l.route?.path === path && l.route.methods[method]).route.stack.at(-1).handle; }
 test("association input requires explicit allowed modules and canonical identifier", () => {
@@ -31,4 +34,15 @@ test("administrator recovery scopes the update to the association and revokes se
     await handler("post","/associations/:id/admin/:userId/reset-password")({ params:{id:"507f1f77bcf86cd799439011",userId:"507f1f77bcf86cd799439012"}, body:{password:"test-only-password-long"} },res);
     assert.equal(res.code,404); assert.equal(captured.filter.tenantId,"507f1f77bcf86cd799439011"); assert.equal(captured.update.$inc.sessionVersion,1);
   } finally { User.updateOne=old; }
+});
+test("offline platform recovery revokes sessions and audits the operation", async () => {
+  const find=PlatformAdmin.findById, update=PlatformAdmin.updateOne, audit=PlatformAudit.create; const events=[]; let change;
+  try {
+    PlatformAdmin.findById=()=>({lean:async()=>({_id:"platform-superadmin",sessionVersion:2})});
+    PlatformAdmin.updateOne=async (filter, data)=>{change={filter,data};return {matchedCount:1};};
+    PlatformAudit.create=async value=>{events.push(value.action);};
+    await recover("test-only-long-password");
+    assert.equal(change.filter.sessionVersion,2); assert.equal(change.data.$inc.sessionVersion,1);
+    assert.deepEqual(events,["recovery_started","recovery_completed"]);
+  } finally { PlatformAdmin.findById=find; PlatformAdmin.updateOne=update; PlatformAudit.create=audit; }
 });

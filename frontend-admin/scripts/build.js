@@ -18,10 +18,16 @@ const hash = (file) => crypto.createHash("sha256").update(fs.readFileSync(path.j
 const apiVersion = hash("assets/api.js");
 const appPath = path.join(dist, "assets/app.js");
 fs.writeFileSync(appPath, fs.readFileSync(appPath, "utf8").replace('from "./api.js"', `from "./api.js?v=${apiVersion}"`));
+const platformPath = path.join(dist, "assets/platform.js");
+fs.writeFileSync(platformPath, fs.readFileSync(platformPath, "utf8").replace('from "./api.js"', `from "./api.js?v=${apiVersion}"`));
 const htmlPath = path.join(dist, "index.html");
 let html = fs.readFileSync(htmlPath, "utf8");
 for (const file of ["styles.css", "branding-extra.css", "app.js"]) {
   html = html.replace(`/admin/assets/${file}`, `/admin/assets/${file}?v=${hash(`assets/${file}`)}`);
 }
 fs.writeFileSync(htmlPath, html);
+const platformHtmlPath = path.join(dist, "platform.html");
+let platformHtml = fs.readFileSync(platformHtmlPath, "utf8");
+for (const file of ["styles.css", "platform.js"]) platformHtml = platformHtml.replace(`/admin/assets/${file}`, `/admin/assets/${file}?v=${hash(`assets/${file}`)}`);
+fs.writeFileSync(platformHtmlPath, platformHtml);
 console.log("NEXORA Admin build concluído em dist/");

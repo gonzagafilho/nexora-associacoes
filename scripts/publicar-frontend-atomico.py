@@ -79,7 +79,8 @@ def check_build():
         expected[name] = h
     actual = inventory(DIST)
     actual_files = {k: v['sha256'] for k, v in actual.items() if v['type'] == 'file'}
-    if len(expected) != 15 or actual_files != expected: raise RuntimeError('Build difere do manifesto aprovado.')
+    required = {'index.html', 'platform.html', 'assets/app.js', 'assets/platform.js', 'assets/api.js', 'assets/styles.css', 'assets/branding-extra.css', 'manifest.webmanifest', 'service-worker.js', 'nexora-logo.png'}
+    if not required.issubset(expected) or actual_files != expected: raise RuntimeError('Build difere do manifesto aprovado ou faltam arquivos obrigatórios.')
     return expected
 
 def service_state():
@@ -96,7 +97,7 @@ def service_state():
         raise RuntimeError('Estado das portas 27017/27018/3060 não corresponde ao esperado.')
 
 def validate_http():
-    checks = [('/', 'text/html'), ('/admin/', 'text/html'),
+    checks = [('/', 'text/html'), ('/admin/', 'text/html'), ('/admin/platform.html', 'text/html'), ('/admin/assets/platform.js', 'javascript'),
               ('/admin/assets/styles.css', 'text/css'), ('/admin/assets/branding-extra.css', 'text/css'),
               ('/admin/assets/app.js', 'javascript'), ('/admin/assets/api.js', 'javascript'),
               ('/nexora-logo.png', 'image/png'), ('/manifest.webmanifest', 'application/manifest+json'),
@@ -107,7 +108,7 @@ def validate_http():
         if not response.startswith('200 ') or mime not in response.lower():
             raise RuntimeError(f'Validação HTTP falhou: {uri}: {response}')
         print('HTTP OK', uri, response, flush=True)
-    for uri, relative in [('/', 'index.html'), ('/admin/', 'index.html'),
+    for uri, relative in [('/', 'index.html'), ('/admin/', 'index.html'), ('/admin/platform.html', 'platform.html'), ('/admin/assets/platform.js', 'assets/platform.js'),
                           ('/admin/assets/styles.css', 'assets/styles.css'),
                           ('/admin/assets/branding-extra.css', 'assets/branding-extra.css'),
                           ('/admin/assets/app.js', 'assets/app.js'), ('/admin/assets/api.js', 'assets/api.js'),

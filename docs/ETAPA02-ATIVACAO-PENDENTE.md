@@ -82,3 +82,32 @@ Não há ainda procedimento seguro completo para cadastrar a primeira associaç�
 usuário real, autenticar, validar associados e financeiro: as operações de plataforma
 e os testes de autorização correspondentes devem ser concluídos antes de elaborar os
 comandos finais. Não iniciar PM2 nem a API para contornar essas pendências.
+
+## Atualização da entrega 03.1
+
+A recuperação presencial foi preparada em `src/scripts/recover-platform-admin.js`.
+Somente após autorização operacional, API parada, backup recuperável e terminal
+privado, executar a partir de `backend`:
+
+```bash
+NEXORA_RECOVERY_CONFIRM=OFFLINE_SUPERADMIN_RECOVERY node src/scripts/recover-platform-admin.js
+```
+
+O operador deve confirmar manualmente que a API está parada: o script não verifica
+isso. A senha é digitada sem eco e as sessões anteriores são revogadas. A auditoria
+é gravada antes e depois da alteração; se a segunda gravação falhar, a senha pode já
+ter sido alterada e o estado deve ser verificado pelo administrador.
+
+O limite de tentativas usa `AuthAttempt` e depende do índice TTL, e o identificador
+da associação depende de índice único em `Tenant.slug`. Antes da aplicação dos índices,
+verificar em modo somente leitura se existem identificadores duplicados e examinar
+conflitos com índices anteriores. O teste de concorrência é opcional e só aceita
+confirmação explícita e uma base descartável cujo nome começa com
+`nexora_associacoes_test_`; recusa as portas 27017 e 27018. Não executar esse teste
+contra produção. Os testes integrados completos de isolamento e a validação de
+restauração continuam pendentes, assim como a revisão integral das permissões.
+
+A seleção da chave GPG recuperável e do destino externo é decisão do administrador;
+não há chave ou destino de recuperação escolhido nesta etapa. O procedimento anterior
+não foi executado nem validado por restauração. Sem essas decisões e comprovações, não
+iniciar a API, aplicar índices ou provisionar contas.

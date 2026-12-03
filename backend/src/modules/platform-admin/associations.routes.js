@@ -58,6 +58,19 @@ router.post("/associations/:id/admin", async (req, res) => {
     return res.status(201).json({ ok: true, user: { id: user._id, name: user.name, email: user.email, role: user.role } });
   } catch (e) { return failure(res, e); }
 });
+router.get("/associations/:id/admins", async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ ok: false, message: "Associação inválida." });
+  try { const users = await User.find({ tenantId: req.params.id, role: { $in: ["owner", "admin"] } }).select("name email role status").lean(); return res.json({ ok: true, users }); }
+  catch (e) { return failure(res, e); }
+});
+router.patch("/associations/:id/admin/:userId", async (req, res) => {
+  const { status } = req.body || {};
+  if (!mongoose.isValidObjectId(req.params.id) || !mongoose.isValidObjectId(req.params.userId) || !["active", "inactive"].includes(status)) return res.status(400).json({ ok: false, message: "Dados inválidos." });
+  try {
+    const result = await User.updateOne({ _id: req.params.userId, tenantId: req.params.id, role: { $in: ["admin", "owner"] } }, { $set: { status }, $inc: { sessionVersion: 1 } });
+    return result.matchedCount === 1 ? res.json({ ok: true }) : res.status(404).json({ ok: false, message: "Administrador não encontrado." });
+  } catch (e) { return failure(res, e); }
+});
 router.post("/associations/:id/admin/:userId/reset-password", async (req, res) => {
   const password = req.body?.password;
   if (!mongoose.isValidObjectId(req.params.id) || !mongoose.isValidObjectId(req.params.userId) || typeof password !== "string" || Buffer.byteLength(password) < 16 || Buffer.byteLength(password) > 72) return res.status(400).json({ ok: false, message: "Dados ou senha inválidos." });

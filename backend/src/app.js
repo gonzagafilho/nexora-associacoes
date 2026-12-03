@@ -40,6 +40,14 @@ app.use(morgan("dev"))
 app.use(["/api/ai", "/api/agents", "/api/memory", "/api/bi", "/api/system", "/api/workflows", "/api/platform", "/api/subscription/admin"], (_req, res) =>
   res.status(503).json({ ok: false, message: "Módulo indisponível." })
 );
+// External payment requests and webhooks remain blocked regardless of flags.
+app.use((req, res, next) => {
+  const url = req.path;
+  if (req.method === "POST" && (url.startsWith("/api/bolepix/webhooks/") || url.startsWith("/api/pix/") || url.startsWith("/api/subscription/webhooks/") || url === "/api/subscription/checkout" || /\/boleto\/mercadopago$/.test(url) || url === "/api/me/mercadopago-settings/test" || (url.startsWith("/api/invoices/") && req.body?.generatePix))) {
+    return res.status(503).json({ ok: false, message: "Integração externa indisponível." });
+  }
+  return next();
+});
 app.use("/storage/branding", express.static(path.resolve(process.cwd(), "../storage/branding")));
 
 app.get("/health", (req, res) => {
