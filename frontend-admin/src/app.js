@@ -2,11 +2,12 @@ import { apiRequest } from "./api.js";
 
 const app = document.querySelector("#app");
 const toastRoot = document.querySelector("#toast-root");
+function storedJson(key, fallback) { try { return JSON.parse(localStorage.getItem(key) || JSON.stringify(fallback)); } catch (_) { return fallback; } }
 const state = {
   token: localStorage.getItem("nexora_token") || "",
-  user: JSON.parse(localStorage.getItem("nexora_user") || "null"),
-  tenant: JSON.parse(localStorage.getItem("nexora_tenant") || "null"),
-  branding: JSON.parse(localStorage.getItem("nexora_branding") || "null"),
+  user: null,
+  tenant: null,
+  branding: null,
   me: null,
   route: location.hash.replace("#", "") || "dashboard",
   saasFilters: { q: "", status: "", page: 1, limit: 10 },
@@ -17,7 +18,7 @@ const state = {
   projectFilters: { q: "", status: "", type: "" },
   assetFilters: { q: "", status: "", category: "" },
   protocolFilters: { q: "", status: "", priority: "", type: "", dateFrom: "", dateTo: "", page: 1, limit: 20 },
-  aiConversation: JSON.parse(localStorage.getItem("nexora_ai_conversation") || "[]"),
+  aiConversation: storedJson("nexora_ai_conversation", []),
   aiConversationId: localStorage.getItem("nexora_ai_conversation_id") || "",
   aiPendingAction: null,
   aiThinking: false,
@@ -55,7 +56,7 @@ const state = {
 const DEFAULT_BRANDING = Object.freeze({
   primaryColor: "#0ea5e9",
   secondaryColor: "#0284c7",
-  documentFooter: "Documento gerado automaticamente pelo Nexora Gestão.",
+  documentFooter: "Documento gerado automaticamente pelo Nexora Associações.",
   activeLogoUrl: "/nexora-logo.png"
 });
 
@@ -109,7 +110,7 @@ function normalizeModuleCode(value) { return String(value || "").trim().toLowerC
 function normalizeModuleCodes(values = []) { return Array.from(new Set((Array.isArray(values) ? values : []).map((item) => normalizeModuleCode(item)).filter(Boolean))); }
 function tenantEnabledModules() {
   const configured = normalizeModuleCodes(state.me?.tenant?.enabledModules || state.tenant?.enabledModules || []);
-  return configured.length ? configured : FALLBACK_SAAS_MODULES.map((item) => item.code);
+  return configured;
 }
 function hasModuleAccess(moduleCode) {
   const normalized = normalizeModuleCode(moduleCode);
@@ -149,12 +150,12 @@ function businessTypeOptions(value = "association") { return `<label class="fiel
 function presetModulesForBusinessType(value = "association") { return BUSINESS_TYPE_PRESETS[value] || BUSINESS_TYPE_PRESETS.association; }
 
 function normalizeColor(value, fallback) { const color = String(value || "").trim(); return /^#[0-9a-f]{6}$/i.test(color) ? color : fallback; }
-function currentTenantName() { return state.tenant?.name || state.me?.tenant?.name || "Nexora Gestão"; }
+function currentTenantName() { return state.me?.tenant?.name || "Nexora Associações"; }
 function resolveBranding(source = state.me?.branding || state.branding || {}) { const branding = source || {}; return { ...DEFAULT_BRANDING, ...branding, primaryColor: normalizeColor(branding.primaryColor, DEFAULT_BRANDING.primaryColor), secondaryColor: normalizeColor(branding.secondaryColor, DEFAULT_BRANDING.secondaryColor), activeLogoUrl: branding.activeLogoUrl || branding.logoOriginalPath || branding.logoUrl || DEFAULT_BRANDING.activeLogoUrl, organizationName: currentTenantName() }; }
 function applyBrandingTheme(branding = resolveBranding()) { document.documentElement.style.setProperty("--primary", branding.primaryColor); document.documentElement.style.setProperty("--secondary", branding.secondaryColor); }
 function persistBranding(branding) { state.branding = resolveBranding(branding); localStorage.setItem("nexora_branding", JSON.stringify(state.branding)); applyBrandingTheme(state.branding); }
 function syncSessionBranding(payload = {}) { if (payload.tenant) { state.tenant = { ...(state.tenant || {}), ...payload.tenant }; localStorage.setItem("nexora_tenant", JSON.stringify(state.tenant)); } if (payload.branding) persistBranding(payload.branding); }
-function brandLogoHtml(branding = resolveBranding(), height = 40, className = "") { const src = branding.activeLogoUrl || DEFAULT_BRANDING.activeLogoUrl; return `<img class="${className}" src="${escapeHtml(src)}" style="height:${height}px;width:auto" alt="${escapeHtml(branding.organizationName || "Nexora Gestão")}">`; }
+function brandLogoHtml(branding = resolveBranding(), height = 40, className = "") { const src = branding.activeLogoUrl || DEFAULT_BRANDING.activeLogoUrl; return `<img class="${className}" src="${escapeHtml(src)}" style="height:${height}px;width:auto" alt="${escapeHtml(branding.organizationName || "Nexora Associações")}">`; }
 function logoPreviewOption(mode, label, src, active, hint = "") { return `<label class="logo-option${active ? " active" : ""}"><input type="radio" name="logoMode" value="${mode}" ${active ? "checked" : ""}><div class="logo-preview"><div class="logo-preview-head"><strong>${label}</strong>${hint ? `<small>${hint}</small>` : ""}</div><div class="logo-preview-body">${src ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(label)}">` : '<div class="logo-preview-fallback">Sem arquivo</div>'}</div></div></label>`; }
 
 function injectPwaStyles() {
@@ -205,7 +206,7 @@ function updatePwaMeta(branding = resolveBranding()) {
   }
 
   const manifest = {
-    name: "NEXORA Gestão",
+    name: "Nexora Associações",
     short_name: "NEXORA",
     display: "standalone",
     theme_color: themeColor,
@@ -274,7 +275,7 @@ async function api(path, options = {}) {
   try {
     return await apiRequest(path, { ...options, token: state.token });
   } catch (error) {
-    if (/Token inválido|Token não informado|401/.test(error.message)) logout();
+    if (error.status === 401) logout();
     throw error;
   }
 }
@@ -291,6 +292,9 @@ function logout() {
 }
 
 function renderLogin() {
+  state.me = null;
+  state.tenant = null;
+  state.branding = null;
   injectPwaStyles();
   updatePwaMeta(resolveBranding());
   registerPwaServiceWorker();
@@ -299,14 +303,14 @@ function renderLogin() {
     window.__nexoraPwaWired = true;
   }
   const branding = resolveBranding(); applyBrandingTheme(branding);
-  app.innerHTML = `<main class="login-page"><section class="login-hero"><div class="brand brand-hero">${brandLogoHtml(branding, 96, "brand-logo-lg")}<div><small>PLATAFORMA MULTI-TENANT</small><strong>${escapeHtml(branding.organizationName)}</strong></div></div><h1>Gestão inteligente para associações.</h1><p>Cobranças, associados e financeiro em um só lugar.</p><div class="hero-points"><div class="hero-point"><span>✓</span><strong>PIX automático</strong></div><div class="hero-point"><span>✓</span><strong>Boleto e lotérica</strong></div><div class="hero-point"><span>✓</span><strong>Baixa automática</strong></div><div class="hero-point"><span>✓</span><strong>Portal do associado</strong></div><div class="hero-point"><span>✓</span><strong>Multi-tenant</strong></div><div class="hero-point"><span>✓</span><strong>Mercado Pago integrado</strong></div><div class="hero-point"><span>✓</span><strong>PDF Premium</strong></div><div class="hero-point"><span>✓</span><strong>Relatórios financeiros</strong></div></div><div class="pricing-card"><small>Plano Modular</small><strong>7 dias grátis</strong><span>Core a partir de R$ 49,90/mês</span></div><footer class="login-footer"><strong>NEXORA © 2026</strong><span>Plataforma de Gestão Inteligente</span></footer></section><section class="login-panel"><form class="login-card" data-login><div class="brand brand-card">${brandLogoHtml(branding, 72, "brand-logo-card")}<div><small>NEXORA GESTÃO</small><strong>${escapeHtml(branding.organizationName)}</strong></div></div><h2>Bem-vindo</h2><p>Acesse o painel administrativo da sua organização.</p>${field("email", "E-mail", "", "email", true, 'autocomplete="email"')}${field("password", "Senha", "", "password", true, 'autocomplete="current-password"')}<button class="button button-primary button-block" type="submit">Entrar</button><button class="button button-secondary button-block" data-create-tenant type="button" style="margin-top:12px">Criar Associação</button><div class="login-trial-note">Plano Modular • 7 dias grátis • Valor conforme módulos contratados</div><div class="mp-feedback" data-login-error></div></form></section></main>`;
+  app.innerHTML = `<main class="login-page"><section class="login-hero"><div class="brand brand-hero">${brandLogoHtml(branding, 96, "brand-logo-lg")}<div><small>PLATAFORMA MULTI-TENANT</small><strong>${escapeHtml(branding.organizationName)}</strong></div></div><h1>Gestão inteligente para associações.</h1><p>Cobranças, associados e financeiro em um só lugar.</p><div class="hero-points"><div class="hero-point"><span>✓</span><strong>PIX automático</strong></div><div class="hero-point"><span>✓</span><strong>Boleto e lotérica</strong></div><div class="hero-point"><span>✓</span><strong>Baixa automática</strong></div><div class="hero-point"><span>✓</span><strong>Portal do associado</strong></div><div class="hero-point"><span>✓</span><strong>Multi-tenant</strong></div><div class="hero-point"><span>✓</span><strong>Mercado Pago integrado</strong></div><div class="hero-point"><span>✓</span><strong>PDF Premium</strong></div><div class="hero-point"><span>✓</span><strong>Relatórios financeiros</strong></div></div><div class="pricing-card"><small>Plano Modular</small><strong>7 dias grátis</strong><span>Core a partir de R$ 49,90/mês</span></div><footer class="login-footer"><strong>NEXORA © 2026</strong><span>Plataforma de Gestão Inteligente</span></footer></section><section class="login-panel"><form class="login-card" data-login><div class="brand brand-card">${brandLogoHtml(branding, 72, "brand-logo-card")}<div><small>NEXORA ASSOCIAÇÕES</small><strong>${escapeHtml(branding.organizationName)}</strong></div></div><h2>Bem-vindo</h2><p>Acesse o painel administrativo da sua organização.</p>${field("email", "E-mail", "", "email", true, 'autocomplete="email"')}${field("password", "Senha", "", "password", true, 'autocomplete="current-password"')}${field("associationSlug", "Identificador da associação (se necessário)", "", "text", false, 'autocomplete="organization"')}<button class="button button-primary button-block" type="submit">Entrar</button><button class="button button-secondary button-block" data-create-tenant type="button" style="margin-top:12px">Criar Associação</button><div class="login-trial-note">Plano Modular • 7 dias grátis • Valor conforme módulos contratados</div><div class="mp-feedback" data-login-error></div></form></section></main>`;
   app.querySelector("[data-create-tenant]")?.addEventListener("click", openTenantSignupModal);
   app.querySelector("[data-login]").addEventListener("submit", async (event) => {
     event.preventDefault(); const button = event.currentTarget.querySelector("button"); const errorEl = app.querySelector("[data-login-error]");
     button.disabled = true; button.textContent = "Entrando…"; errorEl.textContent = "";
     try {
       const form = new FormData(event.currentTarget);
-      const result = await apiRequest("/api/auth/login", { method: "POST", body: JSON.stringify({ email: form.get("email"), password: form.get("password") }) });
+      const result = await apiRequest("/api/auth/login", { method: "POST", token: "", body: JSON.stringify({ email: form.get("email"), password: form.get("password"), associationSlug: form.get("associationSlug") }) });
       saveSession(result); state.route = "dashboard"; location.hash = "dashboard"; await renderShell();
     } catch (error) { errorEl.className = "mp-feedback is-error"; errorEl.textContent = error.message; }
     finally { button.disabled = false; button.textContent = "Entrar"; }
@@ -314,16 +318,17 @@ function renderLogin() {
 }
 
 async function openTenantSignupModal() {
-  let catalog = { modules: FALLBACK_SAAS_MODULES, requiredModuleCodes: REQUIRED_MODULE_CODES };
+  let catalog;
   try {
     catalog = await apiRequest("/api/public/saas-modules", { method: "GET" });
   } catch (error) {
-    toast("Catálogo indisponível no momento. Usando módulos padrão.");
+    toast("Catálogo indisponível no momento. Tente novamente mais tarde.", true);
+    return;
   }
 
   const requiredCodes = normalizeModuleCodes(catalog.requiredModuleCodes || REQUIRED_MODULE_CODES);
   const defaultBusinessType = state.businessType || state.tenant?.businessType || "association";
-  const modules = (catalog.modules || FALLBACK_SAAS_MODULES)
+  const modules = (catalog.modules || [])
     .map((item) => ({ ...item, code: normalizeModuleCode(item.code), monthlyPrice: Number(item.monthlyPrice || 0) }))
     .filter((item) => item.code);
   const presetCodes = new Set(presetModulesForBusinessType(defaultBusinessType));
@@ -334,7 +339,7 @@ async function openTenantSignupModal() {
     <div class="onboarding-steps">${stepLabels.map((label, index) => `<span class="onboarding-step ${index === 0 ? "active" : ""}" data-step-indicator="${index}"><small>${index + 1}</small>${label}</span>`).join("")}</div>
     <section data-onboarding-step="0"><div class="form-grid">${businessTypeOptions(defaultBusinessType)}${field("associationName", "Nome da organização", "", "text", true)}${field("ownerName", "Nome do responsável", "", "text", true)}${field("phone", "Telefone", "", "tel", true)}${field("email", "E-mail", "", "email", true)}${field("password", "Senha", "", "password", true)}</div></section>
     <section data-onboarding-step="1" hidden><div class="field"><span>Módulos contratados</span><div class="form-grid">${modules.map((item) => signupModuleRow(item, requiredCodes.includes(item.code) || presetCodes.has(item.code))).join("")}</div></div><div class="detail-item" data-signup-total><small>Total mensal</small>${money(calculateSignupTotal(modules, initialSelected))}</div></section>
-    <section data-onboarding-step="2" hidden><div class="form-grid">${field("brandingPrimaryColor", "Cor principal", "#0ea5e9", "color")}${field("brandingSecondaryColor", "Cor secundária", "#0284c7", "color")}${field("brandingLogoUrl", "URL do logo", "", "url")}<label class="field span-2"><span>Rodapé dos documentos</span><textarea class="textarea" name="brandingDocumentFooter">Documento gerado automaticamente pelo Nexora Gestão.</textarea></label></div></section>
+    <section data-onboarding-step="2" hidden><div class="form-grid">${field("brandingPrimaryColor", "Cor principal", "#0ea5e9", "color")}${field("brandingSecondaryColor", "Cor secundária", "#0284c7", "color")}${field("brandingLogoUrl", "URL do logo", "", "url")}<label class="field span-2"><span>Rodapé dos documentos</span><textarea class="textarea" name="brandingDocumentFooter">Documento gerado automaticamente pelo Nexora Associações.</textarea></label></div></section>
     <section data-onboarding-step="3" hidden><div class="detail-grid"><div class="detail-item"><small>Perfil de negócio</small><strong data-business-type-label>${businessTypeLabel(defaultBusinessType)}</strong></div><div class="detail-item"><small>Módulos</small><strong data-modules-summary>${formatEnabledModules(initialSelected)}</strong></div><div class="detail-item"><small>Total mensal</small><strong data-total-summary>${money(calculateSignupTotal(modules, initialSelected))}</strong></div><div class="detail-item"><small>Trial</small><strong>7 dias</strong></div></div></section>
     <div class="modal-step-actions"><button class="button button-ghost" type="button" data-prev-step>Voltar</button><button class="button button-secondary" type="button" data-next-step>Próximo</button></div>
   </form>`, async () => {
@@ -411,41 +416,89 @@ async function openTenantSignupModal() {
   showStep(0);
 }
 
-const navItems = [
-  ["dashboard", "Dashboard", "dashboard", "core"],
-  ["workflow-dashboard", "Workflow Studio • Dashboard", "workflow", "core"],
-  ["workflow-workflows", "Workflow Studio • Workflows", "workflow", "core"],
-  ["workflow-execucoes", "Workflow Studio • Execuções", "workflow", "core"],
-  ["workflow-templates", "Workflow Studio • Templates", "workflow", "core"],
-  ["workflow-marketplace", "Workflow Studio • Marketplace", "workflow", "core"],
-  ["workflow-logs", "Workflow Studio • Logs", "workflow", "core"],
-  ["ia-chat", "🧠 NEXORA IA • Chat", "intelligence", "core"],
-  ["dashboard/ai-center", "NEXORA Control Center", "intelligence", "core"],
-  ["ia-historico", "NEXORA IA • Histórico", "intelligence", "core"],
-  ["ia-sugestoes", "NEXORA IA • Sugestões", "intelligence", "core"],
-  ["ia-bi", "NEXORA IA • BI Executivo", "intelligence", "core"],
-  ["ia-automacoes", "NEXORA IA • Automações", "intelligence", "core"],
-  ["ia-configuracoes", "NEXORA IA • Configurações", "intelligence", "core"],
-  ["associados", "Associados", "users", "associates"],
-  ["mensalidades", "Mensalidades", "calendar", "memberbilling"],
-  ["cobrancas", "Cobranças", "receipt", "memberbilling"],
-  ["projetos", "Projetos", "projects", "projects"],
-  ["patrimonio", "Patrimônio", "projects", "assets"],
-  ["protocolos", "Protocolos", "receipt", "protocols"],
-  ["notificacoes", "Notificações", "bell", "core"],
-  ["financeiro", "Financeiro", "card", "financial"],
-  ["mercadopago", "Mercado Pago", "card", "financial"],
-  ["saas", "SaaS", "saas", "core"],
-  ["assinatura", "Assinatura", "star", "core"],
-  ["configuracoes", "Configurações", "settings", "core"]
+const navGroups = [
+  ["Gestão administrativa", [
+    ["dashboard", "Dashboard", "dashboard", "core"],
+    ["associados", "Associados", "users", "associates"],
+    ["dependentes", "Dependentes", "users", "core", true],
+    ["carteirinhas", "Carteirinhas", "card", "core", true],
+    ["documentos", "Documentos", "receipt", "core"]
+  ]],
+  ["Gestão financeira", [
+    ["financeiro", "Financeiro", "card", "financial"],
+    ["fluxo-caixa", "Fluxo de caixa", "card", "financial"],
+    ["mensalidades", "Mensalidades", "calendar", "memberbilling"],
+    ["cobrancas", "BolePix", "receipt", "memberbilling"],
+    ["inadimplencia", "Inadimplência", "calendar", "memberbilling"],
+    ["mercadopago", "Mercado Pago", "card", "financial"]
+  ]],
+  ["Comunicação", [
+    ["chatbot-whatsapp", "Chatbot WhatsApp", "bell", "core", true],
+    ["comunicados", "Comunicados", "bell", "core", true],
+    ["notificacoes", "Notificações", "bell", "core"]
+  ]],
+  ["Relatórios", [
+    ["relatorios-financeiros", "Relatórios financeiros", "receipt", "financial"],
+    ["prestacao-contas", "Prestação de contas", "receipt", "financial"]
+  ]],
+  ["Administração", [
+    ["multisite", "Multisite", "projects", "core", true],
+    ["usuarios-permissoes", "Usuários e permissões", "users", "core", true],
+    ["configuracoes", "Configurações", "settings", "core"]
+  ]]
 ];
+const navItems = navGroups.flatMap(([, items]) => items);
 function visibleNavItems() { return navItems.filter(([, , , moduleCode]) => hasModuleAccess(moduleCode)); }
+function renderNavigation() {
+  return navGroups.map(([group, items]) => {
+    const visible = items.filter(([, , , moduleCode]) => hasModuleAccess(moduleCode));
+    if (!visible.length) return "";
+    return `<section class="nav-group"><h2 class="nav-group-title">${escapeHtml(group)}</h2>${visible.map(([route, label, glyph, , pending]) => `<a class="nav-item ${state.route === route ? "active" : ""}" href="#${route}" data-route="${route}">${icon(glyph)}<span>${escapeHtml(label)}</span>${pending ? '<small class="nav-pending">Pendente</small>' : ""}</a>`).join("")}</section>`;
+  }).join("");
+}
+function renderPendingModule() {
+  const item = navItems.find(([route]) => route === state.route);
+  const label = item?.[1] || "Módulo";
+  content().innerHTML = `${pageHead(escapeHtml(label), "Funcionalidade pendente de implementação.")}<section class="card"><p>Este módulo ainda não está disponível.</p>${state.route === "documentos" && hasModuleAccess("protocols") ? '<p>O registro de protocolos existente pode ser acessado pelas funcionalidades já disponíveis da associação.</p>' : ""}</section>`;
+}
+async function renderDocuments() {
+  if (!hasModuleAccess("protocols")) return renderPendingModule();
+  await renderProtocols();
+  const notice = document.createElement("p");
+  notice.className = "module-notice";
+  notice.textContent = "Protocolos disponíveis. A gestão documental completa está pendente.";
+  content().prepend(notice);
+}
+async function renderFinancialSection() {
+  await renderFinancial();
+  if (["relatorios-financeiros", "prestacao-contas"].includes(state.route)) {
+    content().querySelector(".financial-report-card")?.scrollIntoView({ block: "start" });
+  }
+}
 function shellHtml() {
   const branding = resolveBranding(); applyBrandingTheme(branding);
-  return `<div class="app-shell"><aside class="sidebar" data-sidebar><div class="brand brand-shell">${brandLogoHtml(branding, 38, "brand-logo-shell")}<div><span>${escapeHtml(currentTenantName())}</span><small>Nexora Gestão</small></div></div><nav class="nav">${visibleNavItems().map(([route, label, glyph]) => `<a class="nav-item ${state.route === route ? "active" : ""}" href="#${route}" data-route="${route}">${icon(glyph)}<span>${label}</span></a>`).join("")}</nav><div class="sidebar-foot"><strong>NEXORA © 2026</strong><span>Plataforma de Gestão Inteligente</span></div></aside><section class="main"><header class="topbar"><div class="topbar-left"><button class="mobile-toggle" data-menu>${icon("menu")}</button><div class="topbar-brand">${brandLogoHtml(branding, 30, "brand-logo-topbar")}<div><div class="tenant-name">${escapeHtml(currentTenantName())}</div><small>${escapeHtml(branding.organizationName)}</small></div></div></div><div class="user-menu">${state.pwa.canInstall ? `<button class="button button-secondary button-sm" data-install-app>${icon("star")} Instalar NEXORA</button>` : ""}<button class="button button-ghost button-sm" data-open-notifications style="position:relative">${icon("bell")}<span style="margin-left:6px">Notificações</span>${state.notifications.unread > 0 ? `<span style="position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#ef4444;color:#fff;font-size:11px;display:grid;place-items:center;font-weight:800">${state.notifications.unread}</span>` : ''}</button><div class="user-meta"><strong>${escapeHtml(state.user?.name || "Usuário")}</strong><small>${escapeHtml(state.user?.role || "")}</small></div><div class="avatar">${escapeHtml((state.user?.name || "N")[0].toUpperCase())}</div><button class="button button-ghost button-sm" data-logout>${icon("logout")} Sair</button></div></header><main class="content" data-content></main><footer class="app-footer"><strong>${escapeHtml(currentTenantName())}</strong><span>NEXORA © 2026 • Plataforma de Gestão Inteligente</span></footer></section></div><div data-notifications-host></div>`;
+  return `<div class="app-shell"><aside class="sidebar" data-sidebar><div class="brand brand-shell">${brandLogoHtml(branding, 38, "brand-logo-shell")}<div><span>${escapeHtml(currentTenantName())}</span><small>Nexora Associações</small></div></div><nav class="nav">${renderNavigation()}</nav><div class="sidebar-foot"><strong>NEXORA © 2026</strong><span>Plataforma de Gestão Inteligente</span></div></aside><section class="main"><header class="topbar"><div class="topbar-left"><button class="mobile-toggle" data-menu>${icon("menu")}</button><div class="topbar-brand">${brandLogoHtml(branding, 30, "brand-logo-topbar")}<div><div class="tenant-name">${escapeHtml(currentTenantName())}</div><small>${escapeHtml(branding.organizationName)}</small></div></div></div><div class="user-menu">${state.pwa.canInstall ? `<button class="button button-secondary button-sm" data-install-app>${icon("star")} Instalar NEXORA</button>` : ""}<button class="button button-ghost button-sm" data-open-notifications style="position:relative">${icon("bell")}<span style="margin-left:6px">Notificações</span>${state.notifications.unread > 0 ? `<span style="position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#ef4444;color:#fff;font-size:11px;display:grid;place-items:center;font-weight:800">${state.notifications.unread}</span>` : ''}</button><div class="user-meta"><strong>${escapeHtml(state.user?.name || "Usuário")}</strong><small>${escapeHtml(state.user?.role || "")}</small></div><div class="avatar">${escapeHtml((state.user?.name || "N")[0].toUpperCase())}</div><button class="button button-ghost button-sm" data-logout>${icon("logout")} Sair</button></div></header><main class="content" data-content></main><footer class="app-footer"><strong>${escapeHtml(currentTenantName())}</strong><span>NEXORA © 2026 • Plataforma de Gestão Inteligente</span></footer></section></div><div data-notifications-host></div>`;
 }
 async function renderShell() {
   if (!state.token) return renderLogin();
+  try {
+    const session = await apiRequest("/api/me", { token: state.token });
+    if (!session.user || !session.tenant) throw new Error("Sessão inválida.");
+    state.user = session.user; state.tenant = session.tenant; state.me = session;
+    syncSessionBranding(session);
+  } catch (error) {
+    state.me = null;
+    if (error.status === 401 || error.status === 403 || error.message === "Sessão inválida.") {
+      logout();
+      const message = app.querySelector("[data-login-error]");
+      if (message) { message.className = "mp-feedback is-error"; message.textContent = "Sessão expirada ou inválida. Entre novamente."; }
+    } else {
+      renderLogin();
+      const message = app.querySelector("[data-login-error]");
+      if (message) { message.className = "mp-feedback is-error"; message.textContent = "Não foi possível validar a sessão. Serviço indisponível."; }
+    }
+    return;
+  }
   injectPwaStyles();
   updatePwaMeta(resolveBranding());
   registerPwaServiceWorker();
@@ -463,7 +516,7 @@ async function renderShell() {
 }
 function setRoute(route) { state.route = route; document.querySelectorAll(".nav-item").forEach((item) => item.classList.toggle("active", item.dataset.route === route)); const sidebar = app.querySelector("[data-sidebar]"); if (sidebar) sidebar.classList.remove("open"); }
 window.addEventListener("hashchange", async () => {
-  if (!state.token) return;
+  if (!state.token || !state.me) return;
   const rawTarget = location.hash.replace("#", "") || "dashboard";
   const target = rawTarget === "inteligencia" ? "ia-chat" : rawTarget === "admin/ai-center" ? "dashboard/ai-center" : rawTarget;
   const visibleRoutes = new Set(visibleNavItems().map(([route]) => route));
@@ -504,6 +557,17 @@ async function renderRoute() {
       protocolos: renderProtocols,
       notificacoes: renderNotificationsRoute,
       financeiro: renderFinancial,
+      "fluxo-caixa": renderFinancialSection,
+      "relatorios-financeiros": renderFinancialSection,
+      "prestacao-contas": renderFinancialSection,
+      inadimplencia: renderInvoices,
+      dependentes: renderPendingModule,
+      carteirinhas: renderPendingModule,
+      documentos: renderDocuments,
+      "chatbot-whatsapp": renderPendingModule,
+      comunicados: renderPendingModule,
+      multisite: renderPendingModule,
+      "usuarios-permissoes": renderPendingModule,
       mercadopago: renderMercadoPago,
       saas: renderSaasDashboard,
       assinatura: renderSubscription,
@@ -520,22 +584,19 @@ async function renderRoute() {
 
 function dashboardMobileCards() {
   const cards = [
-    ["workflow-dashboard", "Workflow Studio", "workflow", "core"],
-    ["ia-chat", "🧠 NEXORA IA", "intelligence", "core"],
+    ["associados", "Associados", "users", "associates"],
+    ["mensalidades", "Mensalidades", "calendar", "memberbilling"],
     ["financeiro", "Financeiro", "card", "financial"],
-    ["projetos", "Projetos", "projects", "projects"],
-    ["patrimonio", "Patrimônio", "projects", "assets"],
-    ["protocolos", "Protocolos", "receipt", "protocols"],
     ["notificacoes", "Notificações", "bell", "core"]
   ].filter(([, , , moduleCode]) => hasModuleAccess(moduleCode));
   return `<section class="mobile-dashboard-cards">${cards.map(([route, label, glyph]) => `<a class="mobile-dashboard-card" href="#${route}">${icon(glyph)}<strong>${label}</strong></a>`).join("")}</section>`;
 }
 
 async function renderDashboard() {
-  const [{ data }, me, systemOs] = await Promise.all([api("/api/dashboard"), api("/api/me"), api("/api/system/os")]); state.me = me; syncSessionBranding(me);
+  const [{ data }, me] = await Promise.all([api("/api/dashboard"), api("/api/me")]); state.me = me; syncSessionBranding(me);
   const max = Math.max(...data.months.map((m) => Math.max(m.received, m.charged)), 1); const delinquency = data.associates ? Math.round((data.overdueInvoices / Math.max(data.pendingInvoices + data.paidInvoices + data.overdueInvoices, 1)) * 100) : 0; const sub = me.subscription || {}; const trialDays = sub.trialEndsAt ? Math.max(0, Math.ceil((new Date(sub.trialEndsAt) - new Date()) / 86400000)) : 0;
   const branding = resolveBranding(me.branding);
-  content().innerHTML = `${pageHead("Dashboard", "Visão geral da operação da associação.")}${dashboardMobileCards()}${renderSystemOsMiniCard(systemOs)}<section class="card brand-banner"><div><small>Identidade ativa</small><h2>${escapeHtml(currentTenantName())}</h2><p>${escapeHtml(me.tenant?.legalDocument || "Documento não informado")}</p></div><div class="brand-banner-logo">${brandLogoHtml(branding, 72, "brand-banner-img")}</div></section><section class="metrics">
+  content().innerHTML = `${pageHead("Dashboard", "Visão geral da operação da associação.")}${dashboardMobileCards()}<section class="card brand-banner"><div><small>Identidade ativa</small><h2>${escapeHtml(currentTenantName())}</h2><p>${escapeHtml(me.tenant?.legalDocument || "Documento não informado")}</p></div><div class="brand-banner-logo">${brandLogoHtml(branding, 72, "brand-banner-img")}</div></section><section class="metrics">
      ${metric("Plano atual", sub.plan === "professional" ? "Profissional" : (sub.plan || "—"), sub.status === "trialing" ? `${trialDays} dias de teste` : (sub.status || ""), true)}
      ${metric("Total associados", data.associates)}
      ${metric("Ativos", data.activeAssociates)}
@@ -1550,6 +1611,7 @@ async function renderInvoices() {
   const response = await api("/api/invoices"); const invoices = response.invoices || [];
   content().innerHTML = `${pageHead("Mensalidades", "Cobranças recorrentes, Pix, boleto e PDF.", '<button class="button button-secondary" data-generate-monthly>Gerar mensalidades</button><button class="button button-primary" data-new-invoice>+ Nova cobrança</button>')}<div class="toolbar">${statusFilter()}<input class="input" data-invoice-search placeholder="Buscar associado ou descrição"></div><div data-invoice-table></div>`;
   const draw = () => { const status = content().querySelector("[data-filter-status]").value; const search = content().querySelector("[data-invoice-search]").value.toLowerCase(); const rows = invoices.filter((i) => (!status || i.status === status) && (!search || `${i.description} ${i.associateId?.name}`.toLowerCase().includes(search))); content().querySelector("[data-invoice-table]").innerHTML = tableInvoices(rows); bindInvoiceActions(rows); };
+  if (state.route === "inadimplencia") content().querySelector("[data-filter-status]").value = "overdue";
   content().querySelector("[data-filter-status]").addEventListener("change", draw); content().querySelector("[data-invoice-search]").addEventListener("input", draw); content().querySelector("[data-new-invoice]").addEventListener("click", openInvoiceModal); content().querySelector("[data-generate-monthly]").addEventListener("click", openGenerateMonthly); draw();
 }
 function tableInvoices(rows) { if (!rows.length) return '<div class="card empty">Nenhuma mensalidade encontrada.</div>'; return `<div class="table-wrap"><table class="table"><thead><tr><th>Cobrança</th><th>Associado</th><th>Vencimento</th><th>Valor</th><th>Status</th><th>Ações</th></tr></thead><tbody>${rows.map((i) => `<tr><td><div class="cell-title">${escapeHtml(i.description)}</div><div class="cell-sub">${escapeHtml(i.type)}</div></td><td>${escapeHtml(i.associateId?.name || "—")}</td><td>${date(i.dueDate)}</td><td>${money(i.amountCurrent)}</td><td>${badge(i.status)}</td><td><div class="row-actions"><button class="button button-secondary button-sm" data-view-invoice="${i._id}">Ver</button><button class="button button-ghost button-sm" data-pdf="${i._id}">PDF</button>${i.status !== "paid" && i.status !== "cancelled" ? `<button class="button button-ghost button-sm" data-pix="${i._id}">PIX</button><button class="button button-ghost button-sm" data-boleto="${i._id}">Boleto</button>` : ""}</div></td></tr>`).join("")}</tbody></table></div>`; }

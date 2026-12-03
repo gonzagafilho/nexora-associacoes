@@ -1,4 +1,4 @@
-const CACHE_NAME = "nexora-pwa-v2";
+const CACHE_NAME = "nexora-pwa-v4";
 const APP_SHELL = [
   "/",
   "/index.html",
@@ -22,7 +22,7 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))))
+    caches.keys().then((keys) => Promise.all(keys.filter((key) => ["nexora-pwa-v2", "nexora-pwa-v3"].includes(key)).map((key) => caches.delete(key))))
   );
   self.clients.claim();
 });
@@ -35,10 +35,10 @@ self.addEventListener("fetch", (event) => {
 
   if (isNavigation) {
     event.respondWith(
-      fetch(event.request)
+      fetch(event.request, { cache: "no-store" })
         .then((response) => {
           const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => undefined);
+          if (response.ok) caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => undefined);
           return response;
         })
         .catch(async () => (await caches.match("/index.html")) || caches.match("/"))
@@ -51,11 +51,11 @@ self.addEventListener("fetch", (event) => {
   }
 
   event.respondWith(
-    caches.match(event.request).then((cached) => cached || fetch(event.request).then((response) => {
+    fetch(event.request, { cache: "no-store" }).then((response) => {
       const clone = response.clone();
-      caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => undefined);
+      if (response.ok) caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => undefined);
       return response;
-    }))
+    }).catch(() => caches.match(event.request))
   );
 });
 
@@ -70,7 +70,7 @@ function parsePushPayload(event) {
 
 self.addEventListener("push", (event) => {
   const payload = parsePushPayload(event);
-  const title = payload.title || "NEXORA Gestão";
+  const title = payload.title || "Nexora Associações";
   const options = {
     body: payload.body || "Nova notificação disponível.",
     icon: payload.icon || "/icons/icon-192.png",

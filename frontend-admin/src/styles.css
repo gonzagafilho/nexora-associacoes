@@ -56,3 +56,14 @@
 @media(max-width:680px){.ai-center-toolbar{grid-template-columns:1fr}.ai-center-toolbar .span-2{grid-column:auto}}
 @media(max-width:1080px){.ai-control-modules{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.ai-control-modules{grid-template-columns:1fr}}
+.sidebar{display:flex;flex-direction:column;min-height:0;overflow:hidden}.sidebar .brand-shell{flex:0 0 auto}.sidebar .nav{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}.sidebar .sidebar-foot{position:static;flex:0 0 auto}
+
+/* Navegação da associação: rolagem entre a marca e o rodapé. */
+.sidebar { height: 100vh; height: 100dvh; }
+.sidebar .nav { overflow-x: hidden; -webkit-overflow-scrolling: touch; scrollbar-width: thin; padding-bottom: 12px; }
+.nav-group { display: flex; flex-direction: column; gap: 3px; }
+.nav-group + .nav-group { margin-top: 14px; }
+.nav-group-title { margin: 8px 12px 4px; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+.nav-item span { min-width: 0; flex: 1; }
+.nav-pending { color: var(--muted); font-size: 10px; font-weight: 600; }
+.module-notice { color: var(--muted); margin: 0 0 16px; }
