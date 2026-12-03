@@ -9,16 +9,24 @@ const router = express.Router();
 
 router.post("/login", async (req, res) => {
   try {
-    const { email, password } = req.body || {};
+    const { email, password, associationSlug } = req.body || {};
 
     if (!email || !password) {
       return res.status(400).json({ ok: false, message: "E-mail e senha são obrigatórios." });
     }
 
-    const user = await User.findOne({
-      email: String(email).toLowerCase(),
+    const filter = {
+      email: String(email).trim().toLowerCase(),
       status: "active"
-    }).select("+passwordHash");
+    };
+    if (associationSlug) {
+      const association = await Tenant.findOne({ slug: String(associationSlug).trim().toLowerCase(), status: "active" }).select("_id").lean();
+      if (!association) return res.status(401).json({ ok: false, message: "Credenciais inválidas." });
+      filter.tenantId = association._id;
+    }
+    const matches = await User.find(filter).select("+passwordHash").limit(2);
+    if (matches.length > 1) return res.status(409).json({ ok: false, message: "Informe o identificador da associação para entrar." });
+    const user = matches[0];
 
     if (!user) {
       return res.status(401).json({ ok: false, message: "Credenciais inválidas." });

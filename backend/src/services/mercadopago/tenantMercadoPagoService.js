@@ -115,6 +115,7 @@ async function resolveTenantCredentials(tenantId, method, options = {}) {
 }
 
 async function mercadoPagoRequest(path, accessToken, options = {}) {
+  require("../../config/safety").requireCapability("NEXORA_PAYMENTS_ENABLED");
   const response = await fetch(`${MP_API_BASE}${path}`, {
     ...options,
     headers: {

@@ -1,19 +1,18 @@
 const mongoose = require("mongoose");
 const Tenant = require("../models/Tenant");
 const {
-  LEGACY_FULL_ACCESS_CODES,
   normalizeModuleCode,
   normalizeModuleCodes
 } = require("../services/subscription/subscriptionPricingService");
 
 function resolveTenantModules(tenant) {
   const configured = normalizeModuleCodes(tenant?.enabledModules || []);
-  return configured.length ? configured : LEGACY_FULL_ACCESS_CODES;
+  return configured;
 }
 
 function resolveFallbackModules(req) {
   const tokenModules = normalizeModuleCodes(req.user?.enabledModules || []);
-  return tokenModules.length ? tokenModules : LEGACY_FULL_ACCESS_CODES;
+  return tokenModules;
 }
 
 function requireModule(moduleCode) {

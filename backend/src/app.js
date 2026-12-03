@@ -5,6 +5,7 @@ const helmet = require("helmet");
 const morgan = require("morgan");
 
 const authRoutes = require("./modules/auth/auth.routes");
+const platformAuthRoutes = require("./modules/auth/platform-auth.routes");
 const meRoutes = require("./modules/me/me.routes");
 const dashboardRoutes = require("./modules/dashboard/dashboard.routes");
 const associatesRoutes = require("./modules/associates/associates.routes");
@@ -34,6 +35,10 @@ app.use(helmet());
 app.use(cors());
 app.use(express.json({ limit: "10mb" }));
 app.use(morgan("dev"))
+// Generic platform routes remain unavailable until separately reviewed.
+app.use(["/api/ai", "/api/agents", "/api/memory", "/api/bi", "/api/system", "/api/workflows", "/api/platform", "/api/subscription/admin"], (_req, res) =>
+  res.status(503).json({ ok: false, message: "Módulo indisponível." })
+);
 app.use("/storage/branding", express.static(path.resolve(process.cwd(), "../storage/branding")));
 
 app.get("/health", (req, res) => {
@@ -46,6 +51,7 @@ app.get("/health", (req, res) => {
 
 app.use("/api/public", publicRoutes);
 app.use("/api/auth", authRoutes);
+app.use("/api/platform-auth", platformAuthRoutes);
 app.use("/api/me", meRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/associates", associatesRoutes);

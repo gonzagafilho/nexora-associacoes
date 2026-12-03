@@ -71,6 +71,7 @@ router.get("/saas-modules", async (req, res, next) => {
 });
 
 router.post("/signup", async (req, res, next) => {
+  if (!require("../../config/safety").enabled("NEXORA_PUBLIC_SIGNUP_ENABLED")) return res.status(503).json({ ok: false, message: "Cadastro público desabilitado." });
   console.log("[PUBLIC SIGNUP] inicio", req.body?.email, req.body?.associationName);
   try {
     const associationName = clean(req.body.associationName);

@@ -240,7 +240,7 @@ router.get("/", memberBillingAccess, async (req, res) => {
   }
 
   const invoices = await Invoice.find(query)
-    .populate("associateId", "name cpf phone whatsapp email address addressNumber neighborhood city state zipCode")
+    .populate({ path: "associateId", select: "name cpf phone whatsapp email address addressNumber neighborhood city state zipCode", match: { tenantId: req.user.tenantId } })
     .sort({ dueDate: -1, createdAt: -1 })
     .limit(300);
 
@@ -255,15 +255,13 @@ router.get("/:id", memberBillingAccess, async (req, res) => {
   const invoice = await Invoice.findOne({
     _id: req.params.id,
     tenantId: req.user.tenantId
-  }).populate("associateId", "name cpf phone whatsapp email address addressNumber neighborhood city state zipCode");
+  }).populate({ path: "associateId", select: "name cpf phone whatsapp email address addressNumber neighborhood city state zipCode", match: { tenantId: req.user.tenantId } });
 
   if (!invoice) {
     return res.status(404).json({ ok: false, message: "Cobrança não encontrada." });
   }
 
   await refreshInvoiceAmount(invoice);
-  await publishInvoiceEvent(req, "invoice.cancelled", invoice, "cancelled");
-
   return res.json({ ok: true, invoice });
 });
 

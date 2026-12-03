@@ -375,6 +375,7 @@ async function checkSaasSubscriptionsOverdue({ tenantId, now = new Date() }) {
 }
 
 async function runSmartAlerts(options = {}) {
+  require("../../config/safety").requireCapability("NEXORA_ALERTS_ENABLED");
   const summary = buildSummary();
   const now = options.now || new Date();
 

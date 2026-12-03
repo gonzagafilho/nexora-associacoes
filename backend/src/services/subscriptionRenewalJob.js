@@ -190,6 +190,8 @@ async function markOverdueIfNeeded(subscription, now) {
 }
 
 async function runSubscriptionRenewalJob(options = {}) {
+  require("../config/safety").requireCapability("NEXORA_RENEWAL_JOB_ENABLED");
+  require("../config/safety").requireCapability("NEXORA_PAYMENTS_ENABLED");
   const now = options.now || new Date();
   const dueDate = endOfDay(now);
   const subscriptions = await TenantSubscription.find({

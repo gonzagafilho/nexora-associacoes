@@ -4,6 +4,7 @@ const { runAction } = require("../actions/actionHandlers");
 const { publishOsEvent } = require("../../os/osEventPublisher");
 
 async function executeWorkflow(workflow, payload = {}, context = {}) {
+  require("../../config/safety").requireCapability("NEXORA_WORKFLOWS_ENABLED");
   const startedAt = new Date();
   const execution = await WorkflowExecution.create({
     workflowId: workflow._id,

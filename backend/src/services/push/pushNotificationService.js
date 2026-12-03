@@ -72,6 +72,7 @@ async function removeInvalidSubscription(subscription) {
 }
 
 async function sendToSubscriptions(subscriptions = [], payload = {}) {
+  if (!require("../../config/safety").enabled("NEXORA_PUSH_ENABLED")) return { ok: true, enabled: false, sent: 0, removed: 0, failed: 0 };
   const config = configureWebPush();
   if (!config.enabled) return { ok: true, enabled: false, sent: 0, removed: 0, failed: 0 };
 

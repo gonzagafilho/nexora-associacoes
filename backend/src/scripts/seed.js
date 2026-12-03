@@ -1,3 +1,7 @@
+if (require.main === module) {
+  console.error("Seed legado bloqueado: contém credenciais de demonstração.");
+  process.exit(1);
+}
 const bcrypt = require("bcryptjs");
 const { connectDatabase } = require("../config/database");
 const Tenant = require("../models/Tenant");

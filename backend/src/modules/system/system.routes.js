@@ -13,14 +13,7 @@ const { buildSystemOs } = require("../../services/system/osService");
 
 const router = express.Router();
 
-function canUseGlobalTenantFilter(role = "") {
-  return new Set(["owner", "admin", "superadmin"]).has(String(role || "").toLowerCase());
-}
-
 function scopedTenantId(req) {
-  if (req.query.tenantId && canUseGlobalTenantFilter(req.user?.role)) {
-    return String(req.query.tenantId);
-  }
   return req.user.tenantId;
 }
 

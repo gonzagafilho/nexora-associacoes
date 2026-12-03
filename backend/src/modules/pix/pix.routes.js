@@ -34,8 +34,8 @@ router.get("/transactions", auth, async (req, res) => {
   if (req.query.status) query.status = req.query.status;
 
   const transactions = await PaymentGatewayTransaction.find(query)
-    .populate("invoiceId", "description dueDate status amountCurrent")
-    .populate("associateId", "name cpf")
+    .populate({ path: "invoiceId", select: "description dueDate status amountCurrent", match: { tenantId: req.user.tenantId } })
+    .populate({ path: "associateId", select: "name cpf", match: { tenantId: req.user.tenantId } })
     .sort({ createdAt: -1 })
     .limit(300)
     .lean();
@@ -72,6 +72,7 @@ router.get("/invoices/:invoiceId/transaction", auth, async (req, res) => {
 });
 
 async function mercadoPagoWebhook(req, res) {
+  if (!require("../../config/safety").enabled("NEXORA_WEBHOOKS_ENABLED")) return res.status(503).json({ ok: false, message: "Webhook desabilitado." });
   try {
     const result = await mercadoPagoPixService.handleWebhook(req.body || {});
 

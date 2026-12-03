@@ -208,6 +208,7 @@ async function getDashboard({ tenantId, userId }) {
 }
 
 async function ensureAutomaticNotifications({ tenantId }) {
+  if (!require("../../config/safety").enabled("NEXORA_ALERTS_ENABLED")) return;
   if (!tenantId || mongoose.connection.readyState !== 1) return;
   const now = new Date();
   const soonLimit = addDays(now, 7);

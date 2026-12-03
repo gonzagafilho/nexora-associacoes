@@ -63,7 +63,6 @@ const tenantSubscriptionSchema = new mongoose.Schema(
   }
 );
 
-tenantSubscriptionSchema.index({ tenantId: 1 });
 tenantSubscriptionSchema.index({ status: 1 });
 tenantSubscriptionSchema.index({ nextBillingDate: 1 });
 

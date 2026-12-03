@@ -23,3 +23,10 @@ storage/pdfs/*
 !storage/pdfs/.gitkeep
 
 storage/
+
+# Backups locais e arquivos gerados de ferramentas
+frontend-admin/backups/
+__pycache__/
+*.pyc
+*.tar.gz
+/backend/-C mongod -o pid,user,rss,-cpu

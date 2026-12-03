@@ -16,6 +16,8 @@ const { buildEventContext, publishOsEvent } = require("../../os/osEventPublisher
 
 const router = express.Router();
 
+router.use("/admin", require("../../middlewares/platformAuth"));
+
 const PROFESSIONAL_PLAN = "professional";
 const PAYMENT_EXPIRATION_MINUTES = 30;
 
@@ -36,14 +38,6 @@ function getPayerEmail(user) {
   const email = String(user?.email || "").trim().toLowerCase();
   if (!email || email.endsWith(".local")) return fallback;
   return email;
-}
-
-function requireAdmin(req, res, next) {
-  const allowedRoles = new Set(["admin", "owner", "superadmin"]);
-  if (!allowedRoles.has(req.user?.role)) {
-    return res.status(403).json({ ok: false, message: "Acesso administrativo necessário." });
-  }
-  return next();
 }
 
 function addDays(date, days) {
@@ -480,7 +474,7 @@ async function listAdminPayments(query) {
   };
 }
 
-router.get("/admin/audit", auth, requireAdmin, async (req, res) => {
+router.get("/admin/audit", async (req, res) => {
   try {
     const result = await listAdminAudit(req.query || {});
     return res.json(result);
@@ -493,7 +487,7 @@ router.get("/admin/audit", auth, requireAdmin, async (req, res) => {
   }
 });
 
-router.post("/admin/:tenantId/generate-pix", auth, requireAdmin, async (req, res) => {
+router.post("/admin/:tenantId/generate-pix", async (req, res) => {
   try {
     const tenantId = normalizeObjectId(req.params.tenantId);
     if (!tenantId) {
@@ -528,7 +522,7 @@ router.post("/admin/:tenantId/generate-pix", auth, requireAdmin, async (req, res
   }
 });
 
-router.get("/admin/payments", auth, requireAdmin, async (req, res) => {
+router.get("/admin/payments", async (req, res) => {
   try {
     const result = await listAdminPayments(req.query || {});
     return res.json(result);
@@ -541,7 +535,7 @@ router.get("/admin/payments", auth, requireAdmin, async (req, res) => {
   }
 });
 
-router.get("/admin/list", auth, requireAdmin, async (req, res) => {
+router.get("/admin/list", async (req, res) => {
   try {
     const result = await listAdminSubscriptions(req.query || {});
     return res.json(result);
@@ -554,7 +548,7 @@ router.get("/admin/list", auth, requireAdmin, async (req, res) => {
   }
 });
 
-router.get("/admin/dashboard", auth, requireAdmin, async (req, res) => {
+router.get("/admin/dashboard", async (req, res) => {
   try {
     const dashboard = await calculateSubscriptionDashboard();
     return res.json(dashboard);
@@ -900,6 +894,7 @@ async function syncSaasPaymentFromMercadoPago(paymentId, webhookPayload = null) 
 }
 
 router.post("/webhooks/mercadopago", async (req, res) => {
+  if (!require("../../config/safety").enabled("NEXORA_WEBHOOKS_ENABLED")) return res.status(503).json({ ok: false, message: "Webhook desabilitado." });
   try {
     const paymentId = getWebhookPaymentId(req);
     if (!paymentId) {

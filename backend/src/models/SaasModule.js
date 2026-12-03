@@ -11,7 +11,6 @@ const saasModuleSchema = new mongoose.Schema(
   { timestamps: { createdAt: true, updatedAt: false } }
 );
 
-saasModuleSchema.index({ code: 1 }, { unique: true });
 saasModuleSchema.index({ active: 1, code: 1 });
 
 module.exports = mongoose.model("SaasModule", saasModuleSchema);

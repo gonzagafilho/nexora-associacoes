@@ -85,8 +85,6 @@ router.get("/:id", associatesAccess, async (req, res) => {
     return res.status(404).json({ ok: false, message: "Associado não encontrado." });
   }
 
-  await publishAssociateEvent(req, "associate.updated", associate, "updated");
-
   return res.json({ ok: true, associate });
 });
 
@@ -115,7 +113,7 @@ router.put("/:id", associatesAccess, async (req, res) => {
     return res.status(404).json({ ok: false, message: "Associado não encontrado." });
   }
 
-  await publishAssociateEvent(req, "associate.deleted", associate, "deleted");
+  await publishAssociateEvent(req, "associate.updated", associate, "updated");
 
   return res.json({ ok: true, associate });
 });
